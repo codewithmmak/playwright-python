@@ -1,0 +1,104 @@
+# =============================================================================
+# Secrets and local configuration — NEVER commit these
+# =============================================================================
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+*.p12
+*.pfx
+credentials.json
+service_account.json
+gcloud-credentials.json
+
+# =============================================================================
+# Python
+# =============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+eggs/
+parts/
+var/
+sdist/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+.installed.cfg
+MANIFEST
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+.env/
+
+# =============================================================================
+# Testing and coverage
+# =============================================================================
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+coverage/
+htmlcov/
+nosetests.xml
+test-results/
+junit.xml
+
+# =============================================================================
+# Test artifacts (screenshots, traces, videos)
+# Kept locally but not committed — uploaded to CI artifact store instead.
+# =============================================================================
+artifacts/screenshots/
+artifacts/traces/
+artifacts/videos/
+reports/report.html
+reports/junit.xml
+reports/assets/
+
+# =============================================================================
+# Type checking
+# =============================================================================
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# =============================================================================
+# Linting
+# =============================================================================
+.ruff_cache/
+
+# =============================================================================
+# IDEs and editors
+# =============================================================================
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# =============================================================================
+# Playwright
+# =============================================================================
+playwright-report/
+test-results/
+
+# =============================================================================
+# Misc
+# =============================================================================
+*.log
+*.tmp
+*.bak
+*.db
+*.sqlite
+*.sqlite3

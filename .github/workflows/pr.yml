@@ -1,0 +1,198 @@
+---
+name: "PR Checks"
+
+# ---------------------------------------------------------------------------
+# Trigger: every pull request targeting main or develop.
+# Jobs: lint → type-check → unit → smoke
+# Regression is skipped on PRs to keep feedback fast.
+# ---------------------------------------------------------------------------
+on:
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: pr-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONPATH: src
+  # QA_ENV drives config/<env>.yml selection inside the framework.
+  # PRs always run against the local (offline) environment.
+  QA_ENV: local
+  # Per-job log file suffix: avoids name collisions in artifact uploads.
+  QA_RUN_ID: pr-py${{ matrix.python-version }}-${{ github.run_number }}-${{ github.run_attempt }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # =========================================================================
+  # 1. Lint + format check
+  # =========================================================================
+  lint:
+    name: "Lint (py${{ matrix.python-version }})"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup
+        with:
+          python-version: ${{ matrix.python-version }}
+          install-playwright: "false"
+
+      - name: Ruff — lint
+        run: python scripts/dev.py lint
+
+      - name: Ruff — format check
+        run: python scripts/dev.py format --check
+
+  # =========================================================================
+  # 2. Type check
+  # =========================================================================
+  type-check:
+    name: "Type Check (py${{ matrix.python-version }})"
+    runs-on: ubuntu-latest
+    needs: lint
+    strategy:
+      fail-fast: true
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup
+        with:
+          python-version: ${{ matrix.python-version }}
+          install-playwright: "false"
+
+      - name: Mypy
+        run: python scripts/dev.py type-check
+
+  # =========================================================================
+  # 3. Unit tests (no browser required)
+  # =========================================================================
+  unit:
+    name: "Unit Tests (py${{ matrix.python-version }})"
+    runs-on: ubuntu-latest
+    needs: type-check
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup
+        with:
+          python-version: ${{ matrix.python-version }}
+          install-playwright: "false"
+
+      - name: Run unit tests
+        run: python scripts/dev.py unit
+
+      - name: Upload unit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-reports-pr-py${{ matrix.python-version }}-${{ github.run_number }}
+          path: |
+            artifacts/reports/junit.xml
+            artifacts/reports/report.html
+            artifacts/reports/coverage.xml
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-logs-pr-py${{ matrix.python-version }}-${{ github.run_number }}
+          path: artifacts/logs/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # =========================================================================
+  # 4. Smoke tests (browser required)
+  # =========================================================================
+  smoke:
+    name: "Smoke Tests (py${{ matrix.python-version }})"
+    runs-on: ubuntu-latest
+    needs: unit
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    # Secrets are injected as env vars using the QA_* naming convention.
+    # All values are masked in logs by GitHub Actions automatically.
+    env:
+      QA_ENV: ${{ vars.QA_ENV || 'local' }}
+      QA_API__BASE_URL: ${{ vars.QA_API__BASE_URL || 'http://localhost:8000' }}
+      QA_API__API_KEY: ${{ secrets.QA_API__API_KEY }}
+      QA_DB__URL: ${{ secrets.QA_DB__URL }}
+      QA_DB__PASSWORD: ${{ secrets.QA_DB__PASSWORD }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup
+        with:
+          python-version: ${{ matrix.python-version }}
+          install-playwright: "true"
+          playwright-browser: chromium
+
+      - name: Run smoke suite
+        run: python scripts/dev.py smoke
+
+      - name: Upload smoke reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-reports-pr-py${{ matrix.python-version }}-${{ github.run_number }}
+          path: |
+            artifacts/reports/junit.xml
+            artifacts/reports/report.html
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screenshots-pr-py${{ matrix.python-version }}-${{ github.run_number }}
+          path: artifacts/screenshots/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload failure traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-traces-pr-py${{ matrix.python-version }}-${{ github.run_number }}
+          path: artifacts/traces/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-logs-pr-py${{ matrix.python-version }}-${{ github.run_number }}
+          path: artifacts/logs/
+          if-no-files-found: ignore
+          retention-days: 7

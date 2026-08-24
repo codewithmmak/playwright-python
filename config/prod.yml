@@ -1,0 +1,48 @@
+# config/prod.yml — Non-secret structural config for the PRODUCTION environment.
+#
+# RULES:
+#   - No secrets, passwords, tokens, or connection strings with credentials.
+#   - Production credentials must come from the CI/CD secret store or a
+#     dedicated SecretProvider (Vault / AWS SSM) — never from this file.
+#   - Read-only smoke tests only; never mutating writes against production data.
+#
+# Activate via:  QA_ENV=prod pytest -m "smoke and not slow"
+
+env: prod
+
+browser:
+  browser_type: chromium
+  headless: true
+  slow_mo_ms: 0.0
+  viewport_width: 1920
+  viewport_height: 1080
+  timeout_ms: 60000.0          # Prod network latency can be higher
+
+api:
+  base_url: "https://app.example.com"
+  timeout_seconds: 60.0
+
+db:
+  engine_type: postgresql
+  host: prod-db.internal
+  port: 5432
+  database: qa_readonly        # Read-only schema; credentials via QA_DB__PASSWORD
+  username: qa_readonly_runner
+  pool_size: 3                 # Keep footprint minimal in prod
+  max_overflow: 2
+  pool_timeout_seconds: 30.0
+
+llm:
+  provider: gemini
+  model: "gemini-2.0-flash"
+  temperature: 0.0             # Fully deterministic in prod assertions
+  max_tokens: 2048
+
+aws:
+  region: us-east-1
+  s3_bucket: "qa-prod-artifacts"
+
+jira:
+  url: "https://yourorg.atlassian.net"
+  project_key: "QA"
+  username: "ci-bot@yourorg.com"  # api_token injected via QA_JIRA__API_TOKEN

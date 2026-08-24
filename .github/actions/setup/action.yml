@@ -1,0 +1,45 @@
+---
+name: "QA Framework Setup"
+description: >
+  Composite action: installs Python, pip-caches dependencies, installs the
+  framework package, and optionally installs Playwright browser binaries.
+  Used by every workflow job so setup logic is defined exactly once.
+
+inputs:
+  python-version:
+    description: "Python version to install (e.g. 3.11)"
+    required: true
+  install-playwright:
+    description: "Install Playwright + Chromium binaries (true | false)"
+    required: false
+    default: "false"
+  playwright-browser:
+    description: "Which browser binary to install (chromium | firefox | webkit)"
+    required: false
+    default: "chromium"
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python ${{ inputs.python-version }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+        cache: pip
+
+    - name: Upgrade pip
+      shell: bash
+      run: python -m pip install --upgrade pip
+
+    # Install the framework as an editable package.
+    # This brings in all runtime and test dependencies declared in pyproject.toml.
+    - name: Install framework (editable)
+      shell: bash
+      run: pip install -e ".[dev]"
+
+    # Playwright binaries are large (~300 MB each). Only install when the
+    # calling job actually runs browser tests.
+    - name: Install Playwright browsers
+      if: inputs.install-playwright == 'true'
+      shell: bash
+      run: playwright install --with-deps ${{ inputs.playwright-browser }}

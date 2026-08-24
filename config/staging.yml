@@ -1,0 +1,47 @@
+# config/staging.yml — Non-secret structural config for the STAGING environment.
+#
+# RULES:
+#   - No secrets, passwords, tokens, or connection strings with credentials.
+#   - All credentials must be injected at runtime via environment variables.
+#   - This file is safe to commit; secrets are not.
+#
+# Activate via:  QA_ENV=staging pytest  (or set ENV=staging in CI)
+
+env: staging
+
+browser:
+  browser_type: chromium
+  headless: true
+  slow_mo_ms: 0.0
+  viewport_width: 1280
+  viewport_height: 720
+  timeout_ms: 45000.0        # Staging is slower than local
+
+api:
+  base_url: "https://staging.example.com"
+  timeout_seconds: 45.0
+
+db:
+  engine_type: postgresql
+  host: staging-db.internal
+  port: 5432
+  database: qa_staging
+  username: qa_runner          # password injected via QA_DB__PASSWORD env var
+  pool_size: 5
+  max_overflow: 10
+  pool_timeout_seconds: 30.0
+
+llm:
+  provider: gemini
+  model: "gemini-2.0-flash"
+  temperature: 0.1             # Lower temp for deterministic staging assertions
+  max_tokens: 4096
+
+aws:
+  region: us-east-1
+  s3_bucket: "qa-staging-artifacts"
+
+jira:
+  url: "https://yourorg.atlassian.net"
+  project_key: "QA"
+  username: "ci-bot@yourorg.com"  # api_token injected via QA_JIRA__API_TOKEN

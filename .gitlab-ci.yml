@@ -1,0 +1,67 @@
+# .gitlab-ci.yml — QA Automation Framework root pipeline entry-point.
+#
+# Pipeline topology
+# -----------------
+# PR / MR  : lint → type-check → unit → smoke
+# main     : lint → type-check → unit → smoke → regression
+#
+# All job definitions live in .gitlab/ci/jobs.yml and are included below.
+# This keeps the root file minimal and the job definitions maintainable.
+#
+# Required CI/CD Variables (Settings → CI/CD → Variables → masked + protected)
+# ─────────────────────────────────────────────────────────────────────────────
+#   QA_ENV                 local | staging | prod  (variable, not secret)
+#   QA_API__BASE_URL       Application base URL    (variable, not secret)
+#   QA_API__API_KEY        Bearer token            (secret, masked)
+#   QA_DB__URL             Full connection string  (secret, masked)
+#   QA_DB__PASSWORD        DB password             (secret, masked)
+#   GEMINI_API_KEY         Google Gemini key       (secret, masked)
+#   OPENAI_API_KEY         OpenAI key              (secret, masked)
+#   AZURE_OPENAI_API_KEY   Azure OpenAI key        (secret, masked)
+#   ANTHROPIC_API_KEY      Anthropic key           (secret, masked)
+#   AWS_ACCESS_KEY_ID      AWS key ID              (secret, masked)
+#   AWS_SECRET_ACCESS_KEY  AWS secret              (secret, masked)
+#   JIRA_API_TOKEN         Jira API token          (secret, masked)
+
+---
+include:
+  - local: ".gitlab/ci/jobs.yml"
+
+# ---------------------------------------------------------------------------
+# Pipeline stages — executed in this order.
+# ---------------------------------------------------------------------------
+stages:
+  - lint
+  - type-check
+  - unit
+  - smoke
+  - regression
+
+# ---------------------------------------------------------------------------
+# Global variables
+# ---------------------------------------------------------------------------
+variables:
+  # pip and Playwright browser caches are keyed by branch so each branch
+  # maintains its own warm cache without cross-contamination.
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  PLAYWRIGHT_BROWSERS_PATH: "$CI_PROJECT_DIR/.cache/playwright"
+  PYTHONPATH: "src"
+
+  # Default environment — overridden per-branch via CI/CD Variable or rule.
+  QA_ENV: "local"
+
+  # Log file suffix prevents parallel matrix jobs from overwriting each other.
+  QA_RUN_ID: "gl-$CI_PIPELINE_IID-$CI_JOB_ID"
+
+# ---------------------------------------------------------------------------
+# Global cache — shared across all jobs in the same pipeline.
+# ---------------------------------------------------------------------------
+cache:
+  key:
+    files:
+      - pyproject.toml
+    prefix: "$CI_COMMIT_REF_SLUG"
+  paths:
+    - .cache/pip
+    - .cache/playwright
+  policy: pull-push
